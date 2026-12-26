@@ -1,4 +1,4 @@
-# Beta uploads of the phone app (docs/17-mobile-app.md, "Сборки для беты").
+# Beta uploads of the phone app (docs/17-mobile-app.md, the section on beta builds).
 # Run from mobile/:  fastlane ios beta   |   fastlane android beta
 # Keys are read from files outside the repository; nothing secret is written here.
 
@@ -62,7 +62,7 @@ platform :android do
     File.exist?(services) ? FileUtils.cp(services, "../android/app/google-services.json") : UI.important("No google-services.json: this build will not get pushes")
     gradle(project_dir: "android", task: "bundle", build_type: "Release")
     key = File.join(KEYS, "play-service-account.json")
-    UI.user_error!("No #{key}: see docs/17-mobile-app.md, \"Сборки для беты\"") unless File.exist?(key)
+    UI.user_error!("No #{key}: see docs/17-mobile-app.md, the section on beta builds") unless File.exist?(key)
     upload = lambda do |status|
       upload_to_play_store(
         package_name: "dev.chekium.app",

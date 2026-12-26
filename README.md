@@ -13,8 +13,8 @@ yourself.
 | Path | What |
 |---|---|
 | `mobile/` | The app: Android and iOS projects, its tests, and [how to build it](mobile/README.md) |
-| `app/static/cards.js`, `phone.js`, `push.js`, `scan.js`, `qr-signin.js` | The scripts through which the dashboard's pages talk to the app: asking for a card, answering a waiting login, push messages, QR sign-in |
-| `app/static/bridge/chekium-bridge.mjs` | The bridge that keeps the same key on a computer instead of a phone; the app's tests check the phone's sealing against it |
+| `app/static/cards.js`, `phone.js`, `push.js`, `scan.js`, `qr-signin.js` | The scripts through which the dashboard's pages talk to the app: asking for a card, answering a waiting login, push messages, signing a browser in by QR code |
+| `app/static/bridge/chekium-bridge.mjs` | The bridge that keeps the same key on a computer instead of a phone; the app's tests check the phone's side of moving a key against it |
 
 The paths are the same as in our own repository, so the tests run as they are.
 
@@ -34,7 +34,7 @@ not published.
 ## Building it and what your own build cannot do
 
 See [mobile/README.md](mobile/README.md): the steps for Android and iOS, and the limits of
-a build signed with your own key (no push messages, sign-in links open in the browser).
+a build signed with your own key (no push messages, sign-in by password only).
 
 Checking that the app in the stores is built from this code is not available yet; the
 same file says where that stands.

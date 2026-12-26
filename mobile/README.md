@@ -22,7 +22,7 @@ The app is a native shell around the Chekium dashboard.
 | The app's own screen for typing a new card | `ChekiumCardForm.java`, `ChekiumCardCheck.java` | `ChekiumCards.swift`, `ChekiumCardCheck.swift` |
 | The user's key for protected logins | `ChekiumKeyPlugin.java` | `ChekiumKey.swift` |
 | Sealing a card or a login to a one-time key | `ChekiumCrypto.java` | `ChekiumCrypto.swift` |
-| QR scanner for sign-in | `ChekiumScanPlugin.java` | `ChekiumScan.swift` |
+| QR scanner: a signed-in app signs a browser in | `ChekiumScanPlugin.java` | `ChekiumScan.swift` |
 | Push messages | `ChekiumPushPlugin.java` | `AppDelegate.swift` |
 
 A card number is typed into the app's own native screen, never into a page. A page can ask
@@ -32,6 +32,13 @@ approved payment; the hand-over is sealed to a one-time key of the server.
 So a build from this folder shows what the app itself does with cards and keys. It does
 not show what the server's pages do: for that, read `app/static/` in the same repository.
 Pinning the pages to the published source is not done yet.
+
+What that leaves to the server, and so outside what this code can prove: the page supplies
+the server's key a card or a login is sealed to, and the text of the request the person
+sees when they approve. The pages themselves are not published.
+
+You need a Chekium account to use any build, and Chekium is in a closed beta: the site
+takes requests for access.
 
 ## Build for Android
 
@@ -52,11 +59,19 @@ JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk ./gradlew assembleDe
 ```
 
 The app is `android/app/build/outputs/apk/debug/app-debug.apk` (about 9 MB). Install it
-with `adb install`, or copy it to the phone and open it.
+with `adb install`, or copy it to the phone and open it. The first build downloads about
+1 GB of build tools and libraries.
+
+This is a debug build: it is signed with the debug key of your machine, and its pages can
+be inspected from a computer over USB debugging. Treat it as a test build. For a release
+build run `./gradlew assembleRelease` and sign the result with a key of your own
+(`apksigner`); our signing settings are not in the repository.
+
+The app needs Android 8 or newer, and its QR scanner needs Google Play services.
 
 ## Build for iOS
 
-You need a Mac with Xcode 26 or newer and an Apple ID.
+You need a Mac with Xcode 26 or newer and an Apple ID. The app needs iOS 15 or newer.
 
 ```bash
 cd mobile
@@ -69,25 +84,29 @@ In Xcode, under Signing & Capabilities:
 
 1. Choose your own team.
 2. Change the bundle identifier to one of your own (for example `com.example.chekium`).
-3. Remove the Push Notifications capability, unless your team has a paid membership and
-   you set push up for your identifier.
+3. Remove the Push Notifications capability: push messages are sent to our app only.
 
 Then run it on your phone.
 
 ## What your own build cannot do
 
-A build of your own is signed with your key, not ours. That changes four things.
+A build of your own is signed with your key, not ours. That changes these things.
 
 | | Android | iOS |
 |---|---|---|
 | Push messages | None: `google-services.json` is not in the repository. While the app is open it re-reads waiting requests every few seconds, so approving still works. | None: push is tied to our app id and team. |
-| Sign-in links from an email | Open in the browser, not in the app: the site vouches only for our signature. Sign in by scanning the QR code from the dashboard, or with a password. | Same. |
+| Signing in | A sign-in link from an email opens in the browser, not in the app: the site vouches only for the signatures it lists. Sign in with a password; set one first in the dashboard in a browser (More, then Set a password). | Sign-in links do not open in the iOS app at all, ours included. Sign in with a password, set the same way. |
 | Installing beside the store app | Not possible: same app id, different signature. Remove the store app first. | Possible, since your bundle identifier differs. |
 | How long it runs | No limit. | 7 days with a free Apple ID, a year with a paid membership. |
 
 Cards and the key do not move between the store app and your build: each keeps them in its
-own protected storage, and removing an app removes what it kept. Write down the recovery
-code of your key and re-add your cards after switching.
+own protected storage. Write down the recovery code of your key and re-add your cards
+after switching.
+
+Removing an app does not always remove what it kept. On Android the names of the cards,
+their last four digits and the encrypted card records can be in the phone's backup; the
+key that opens those records stays in the phone's keystore and is not backed up. On iOS
+keychain items can stay on the phone after the app is removed.
 
 ## Checking that the store app is built from this code
 
@@ -101,9 +120,16 @@ Not available yet.
 
 ## Tests
 
+Run them from the top of the repository, not from `mobile/`:
+
 ```bash
 node --test mobile/test/*.test.mjs
 ```
 
-They compile and run the same card-check and sealing sources the apps are built from.
-A side whose tools are missing (a JDK, `swiftc`) is skipped, not passed.
+They compile and run the same sources the apps are built from: the check of a typed card,
+and opening a key moved from a computer together with its transfer code, compared with
+the bridge. Sealing a card for a payment is not covered by a test yet.
+
+A side whose tools are missing is skipped, not passed: Java needs a JDK and the
+BouncyCastle library that the Android build downloads (so build Android first), Swift
+needs `swiftc` on a Mac.
