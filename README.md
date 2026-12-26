@@ -36,6 +36,10 @@ not published.
 See [mobile/README.md](mobile/README.md): the steps for Android and iOS, and the limits of
 a build signed with your own key (no push messages, sign-in by password only).
 
+A ready-made Android app is on the [Releases](https://github.com/chekium/chekium-app/releases)
+page. It is signed with our own key, not with the Google Play one, so it does not install
+over the app from the store; each release says how to check the file.
+
 Checking that the app in the stores is built from this code is not available yet; the
 same file says where that stands.
 
