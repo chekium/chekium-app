@@ -95,7 +95,7 @@ A build of your own is signed with your key, not ours. That changes these things
 | | Android | iOS |
 |---|---|---|
 | Push messages | None: `google-services.json` is not in the repository. While the app is open it re-reads waiting requests every few seconds, so approving still works. | None: push is tied to our app id and team. |
-| Signing in | A sign-in link from an email opens in the browser, not in the app: the site vouches only for the signatures it lists. Sign in with a password; set one first in the dashboard in a browser (More, then Set a password). | Sign-in links do not open in the iOS app at all, ours included. Sign in with a password, set the same way. |
+| Signing in | A sign-in link from an email opens in the browser, not in the app: the site vouches only for the signatures it lists. Sign in with a password; set one first in the dashboard in a browser (More, then Set a password). | The same: the site lists only our app. Sign in with a password, set the same way. |
 | Installing beside the store app | Not possible: same app id, different signature. Remove the store app first. | Possible, since your bundle identifier differs. |
 | How long it runs | No limit. | 7 days with a free Apple ID, a year with a paid membership. |
 
@@ -103,10 +103,12 @@ Cards and the key do not move between the store app and your build: each keeps t
 own protected storage. Write down the recovery code of your key and re-add your cards
 after switching.
 
-Removing an app does not always remove what it kept. On Android the names of the cards,
-their last four digits and the encrypted card records can be in the phone's backup; the
-key that opens those records stays in the phone's keystore and is not backed up. On iOS
-keychain items can stay on the phone after the app is removed.
+Removing the Android app removes what it kept, and nothing it keeps goes into a backup
+or a transfer to a new phone (`data_extraction_rules.xml`). Builds up to 518121 allowed
+backups: the names of the cards, their last four digits and the encrypted card records
+could be in the phone's backup, without the key that opens them. On iOS keychain items can
+stay on the phone after the app is removed; they are bound to that phone and are not in
+its backups.
 
 ## Checking that the store app is built from this code
 
@@ -126,9 +128,10 @@ Run them from the top of the repository, not from `mobile/`:
 node --test mobile/test/*.test.mjs
 ```
 
-They compile and run the same sources the apps are built from: the check of a typed card,
-and opening a key moved from a computer together with its transfer code, compared with
-the bridge. Sealing a card for a payment is not covered by a test yet.
+They compile and run the same sources the apps are built from: the check of a typed card;
+sealing a card to the key of one payment and answering a request for a login's key, both
+opened by the bridge's code; and opening a key moved from a computer together with its
+transfer code, compared with the bridge.
 
 A side whose tools are missing is skipped, not passed: Java needs a JDK and the
 BouncyCastle library that the Android build downloads (so build Android first), Swift

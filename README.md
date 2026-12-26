@@ -14,7 +14,7 @@ yourself.
 |---|---|
 | `mobile/` | The app: Android and iOS projects, its tests, and [how to build it](mobile/README.md) |
 | `app/static/cards.js`, `phone.js`, `push.js`, `scan.js`, `qr-signin.js` | The scripts through which the dashboard's pages talk to the app: asking for a card, answering a waiting login, push messages, signing a browser in by QR code |
-| `app/static/bridge/chekium-bridge.mjs` | The bridge that keeps the same key on a computer instead of a phone; the app's tests check the phone's side of moving a key against it |
+| `app/static/bridge/chekium-bridge.mjs` | The bridge that keeps the same key on a computer instead of a phone; the app's tests check what the phone seals, and its side of moving a key, against it |
 
 The paths are the same as in our own repository, so the tests run as they are.
 

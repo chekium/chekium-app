@@ -39,9 +39,18 @@ git -C "$repo" show HEAD:mobile/open/LICENSE > "$out/LICENSE"
 # A last look for what must never be published. A match stops the export.
 bad="$(cd "$out" && find . -path ./.git -prune -o -type f \( -name 'google-services.json' -o -name '*.p8' -o -name '*.p12' \
   -o -name '*.jks' -o -name '*.keystore' -o -name '*.mobileprovision' -o -name '.env' -o -name '*.env' -o -name 'local.properties' \) -print)"
-keys="$(cd "$out" && grep -rIl --exclude-dir=.git -E 'BEGIN [A-Z ]*PRIVATE KEY|AIza[0-9A-Za-z_-]{30,}' . || true)"
-if [ -n "$bad$keys" ]; then
-  echo "Not exported: these must not be published:"; echo "$bad"; echo "$keys"
+# Key blocks and the token formats of the services we use or might paste from.
+tokens='BEGIN [A-Z ]*PRIVATE KEY|"private_key"|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|gh[opsur]_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}|glpat-[0-9A-Za-z_-]{16,}|sk-ant-[0-9A-Za-z_-]{20,}|sk_live_[0-9A-Za-z]{16,}|xox[abpr]-[0-9A-Za-z-]{20,}|ya29\.[0-9A-Za-z_-]{20,}|eyJ[0-9A-Za-z_-]{16,}\.eyJ[0-9A-Za-z_-]{16,}\.|[0-9]{8,10}:AA[0-9A-Za-z_-]{30,}'
+keys="$(cd "$out" && grep -rIl --exclude-dir=.git --exclude=export-open.sh -E "$tokens" . || true)"
+# A password, secret or token written out as a long literal.
+literals="$(cd "$out" && grep -rInE --exclude-dir=.git --exclude=package-lock.json --exclude=export-open.sh \
+  "(password|passwd|secret|token|api_?key)[\"']?[[:space:]]*[=:][[:space:]]*[\"'][-0-9A-Za-z+/_=]{20,}[\"']" . || true)"
+# What is ours and private (hosts, mailboxes, paths of a work machine). The list is kept in
+# mobile/open/, which is not exported, so that it is not published either.
+private_list="$(git -C "$repo" show HEAD:mobile/open/private-patterns.txt | grep -v '^#' | grep -v '^$' | paste -sd'|' -)"
+private="$(cd "$out" && grep -rInE --exclude-dir=.git "$private_list" . || true)"
+if [ -n "$bad$keys$literals$private" ]; then
+  echo "Not exported: these must not be published:"; echo "$bad"; echo "$keys"; echo "$literals"; echo "$private"
   exit 1
 fi
 

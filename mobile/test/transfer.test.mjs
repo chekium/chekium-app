@@ -1,60 +1,12 @@
 // The key transfer between the bridge (JavaScript) and the app's native code: the same
 // ChekiumCrypto sources the Android and iOS apps are built from, compiled and run here.
 // Run: node --test mobile/test/transfer.test.mjs
-// Java needs a JDK and the BouncyCastle jar Gradle has downloaded (build the app once);
-// Swift needs swiftc on a Mac. A side whose tools are missing is skipped, not passed.
+// What each side needs, and what happens without it: native.mjs.
 // Every key is made on the spot and thrown away.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, statSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as bridge from "../../app/static/bridge/chekium-bridge.mjs";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const out = mkdtempSync(join(tmpdir(), "chekium-transfer-"));
-
-function findJar(dir, depth = 0) {
-  if (!existsSync(dir) || depth > 6) return null;
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (/^bcprov-jdk18on-.*\.jar$/.test(name)) return path;
-    if (statSync(path).isDirectory()) {
-      const found = findJar(path, depth + 1);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-
-function java() {
-  const home = process.env.JAVA_HOME || "/opt/homebrew/opt/openjdk@21";
-  const bin = (name) => (existsSync(join(home, "bin", name)) ? join(home, "bin", name) : name);
-  const jar = findJar(join(homedir(), ".gradle/caches/modules-2/files-2.1/org.bouncycastle"));
-  if (!jar) return null;
-  try {
-    execFileSync(bin("javac"), ["-cp", jar, "-d", join(out, "java"), join(here, "../android/app/src/main/java/dev/chekium/app/ChekiumCrypto.java"), join(here, "TransferCheck.java")], { stdio: "pipe" });
-  } catch (err) {
-    if (err.code === "ENOENT") return null;
-    throw new Error(`javac: ${err.stderr}`);
-  }
-  return (...args) => execFileSync(bin("java"), ["-cp", `${join(out, "java")}:${jar}`, "dev.chekium.app.TransferCheck", ...args], { encoding: "utf8" }).trim().split("\n");
-}
-
-function swift() {
-  if (process.platform !== "darwin") return null;
-  const main = join(out, "main.swift");
-  copyFileSync(join(here, "TransferCheck.swift"), main);
-  try {
-    execFileSync("swiftc", ["-O", join(here, "../ios/App/App/ChekiumCrypto.swift"), main, "-o", join(out, "transfer-swift")], { stdio: "pipe" });
-  } catch (err) {
-    if (err.code === "ENOENT") return null;
-    throw new Error(`swiftc: ${err.stderr}`);
-  }
-  return (...args) => execFileSync(join(out, "transfer-swift"), args, { encoding: "utf8" }).trim().split("\n");
-}
+import { java, swift } from "./native.mjs";
 
 const bytes = (start) => Buffer.from(Array.from({ length: 32 }, (_, i) => (start + i) & 0xff)).toString("base64");
 // The first vector is the one in app/test/keytransfer.test.ts.
@@ -64,7 +16,7 @@ const VECTORS = [
   [bytes(255), bytes(7), bytes(130)],
 ];
 
-for (const [name, make] of [["Java (Android)", java], ["Swift (iOS)", swift]]) {
+for (const [name, make] of [["Java (Android)", () => java("TransferCheck")], ["Swift (iOS)", () => swift("TransferCheck")]]) {
   test(`${name}: the commitment and the code match the bridge for fixed vectors`, (t) => {
     const run = make();
     if (!run) return t.skip("the compiler or its library is not on this machine");
