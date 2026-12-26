@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Chekium</string>
+    <string name="title_activity_main">Chekium</string>
+    <string name="package_name">dev.chekium.app</string>
+    <string name="custom_url_scheme">dev.chekium.app</string>
+</resources>

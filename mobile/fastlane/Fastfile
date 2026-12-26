@@ -1,0 +1,88 @@
+# Beta uploads of the phone app (docs/17-mobile-app.md, "Сборки для беты").
+# Run from mobile/:  fastlane ios beta   |   fastlane android beta
+# Keys are read from files outside the repository; nothing secret is written here.
+
+KEYS = File.expand_path(ENV["CHEKIUM_KEYS"] || "~/.chekium-keys")
+
+def need(name)
+  ENV[name] || UI.user_error!("Set #{name}")
+end
+
+# One number for both stores: minutes since 2026-01-01, always growing.
+def build_number
+  ((Time.now.utc - Time.utc(2026, 1, 1)) / 60).to_i.to_s
+end
+
+before_all do
+  sh("cd .. && npx cap sync")
+end
+
+platform :ios do
+  desc "Archive and upload to TestFlight"
+  lane :beta do
+    key_file = File.join(KEYS, "AuthKey_#{need('ASC_KEY_ID')}.p8")
+    key = app_store_connect_api_key(key_id: need("ASC_KEY_ID"), issuer_id: need("ASC_ISSUER_ID"), key_filepath: key_file)
+    number = build_number
+    increment_build_number(xcodeproj: "ios/App/App.xcodeproj", build_number: number)
+    build_app(
+      project: "ios/App/App.xcodeproj",
+      scheme: "App",
+      export_method: "app-store",
+      # Xcode makes the distribution certificate and the profile itself, with the API key.
+      xcargs: "-allowProvisioningUpdates -authenticationKeyPath #{key_file} -authenticationKeyID #{ENV['ASC_KEY_ID']} -authenticationKeyIssuerID #{ENV['ASC_ISSUER_ID']}",
+      output_directory: "build/ios",
+    )
+    begin
+      upload_to_testflight(api_key: key, skip_waiting_for_build_processing: true)
+    rescue => e
+      # Xcode's uploader prints an ERROR line about a resume file even when the upload went
+      # through, and fastlane takes the line for a failure. Apple is asked what it has.
+      raise unless e.message.include?("CDUploaderStateInfoResumeFilePath")
+      sleep(60)
+      got = latest_testflight_build_number(api_key: key, app_identifier: "dev.chekium.app").to_s
+      UI.user_error!("The upload was reported as failed and Apple does not list build #{number} (latest: #{got})") unless got == number
+      UI.success("Apple has build #{number}")
+    end
+  end
+
+  desc "What TestFlight has"
+  lane :status do
+    key = app_store_connect_api_key(key_id: need("ASC_KEY_ID"), issuer_id: need("ASC_ISSUER_ID"), key_filepath: File.join(KEYS, "AuthKey_#{need('ASC_KEY_ID')}.p8"))
+    UI.success("Latest TestFlight build: #{latest_testflight_build_number(api_key: key, app_identifier: 'dev.chekium.app')}")
+  end
+end
+
+platform :android do
+  desc "Build a signed bundle and upload to the internal testing track"
+  lane :beta do
+    ENV["CHEKIUM_BUILD"] = build_number
+    need("CHEKIUM_UPLOAD_KEYSTORE")
+    # Without the Firebase app config the build has no push messages.
+    services = File.join(KEYS, "google-services.json")
+    File.exist?(services) ? FileUtils.cp(services, "../android/app/google-services.json") : UI.important("No google-services.json: this build will not get pushes")
+    gradle(project_dir: "android", task: "bundle", build_type: "Release")
+    key = File.join(KEYS, "play-service-account.json")
+    UI.user_error!("No #{key}: see docs/17-mobile-app.md, \"Сборки для беты\"") unless File.exist?(key)
+    upload = lambda do |status|
+      upload_to_play_store(
+        package_name: "dev.chekium.app",
+        track: "internal",
+        release_status: status,
+        aab: "android/app/build/outputs/bundle/release/app-release.aab",
+        json_key: key,
+        skip_upload_apk: true,
+        skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true, skip_upload_changelogs: true,
+      )
+    end
+    begin
+      # Testers get it at once.
+      upload.call("completed")
+    rescue => e
+      # Until the app has passed its first review Google takes only drafts through the API:
+      # the release then waits for one click in Play Console.
+      raise unless e.message =~ /draft/i
+      UI.important("Google took the build as a draft only: open Play Console, Internal testing, and roll it out")
+      upload.call("draft")
+    end
+  end
+end
