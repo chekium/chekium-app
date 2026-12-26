@@ -29,13 +29,27 @@ A card number is typed into the app's own native screen, never into a page. A pa
 the app to list cards (name and last four digits), to add one, and to hand one over for an
 approved payment; the hand-over is sealed to a one-time key of the server.
 
-So a build from this folder shows what the app itself does with cards and keys. It does
-not show what the server's pages do: for that, read `app/static/` in the same repository.
-Pinning the pages to the published source is not done yet.
+### What a page cannot do
 
-What that leaves to the server, and so outside what this code can prove: the page supplies
-the server's key a card or a login is sealed to, and the text of the request the person
-sees when they approve. The pages themselves are not published.
+The pages are not published, so the app does not take their word for anything that matters
+(`ChekiumRequest.java`, `ChekiumRequest.swift`; builds after 518136 on Android and 518133
+on iOS):
+
+- A card or a login's key is handed over only on a request signed by the Chekium server.
+  The app checks the signature against two public keys built into it (`KEYS` in those
+  files). The server shows the one in use at
+  `https://chekium.dev/.well-known/chekium-request-keys.json`.
+- The key the card is sealed to, the card, the site and the amount come from that signed
+  request. The words next to the fingerprint or Face ID prompt are put together by the app
+  from them, and so is what the answer is bound to. A page only carries the signed bytes.
+- How long a login may be used (5 minutes or 24 hours) is named in the app's prompt and
+  bound into the answer: the server cannot be asked for a longer term than you agreed to.
+- A card is removed from the phone only after you agree in the app's own dialog.
+
+What this does not prove: what the server does with a card once it has it. A card is handed
+to the server for the one payment you approved, and the server types it into the shop's
+form. The amount in the prompt is the one your agent named; the server does not know what
+the shop will charge.
 
 You need a Chekium account to use any build, and Chekium is in a closed beta: the site
 takes requests for access.
@@ -129,9 +143,10 @@ node --test mobile/test/*.test.mjs
 ```
 
 They compile and run the same sources the apps are built from: the check of a typed card;
-sealing a card to the key of one payment and answering a request for a login's key, both
-opened by the bridge's code; and opening a key moved from a computer together with its
-transfer code, compared with the bridge.
+the check of a server request (signature, fields, the words shown, what the answer is
+bound to, and which requests are refused); sealing a card to the key of one payment and
+answering a request for a login's key, both opened by the bridge's code; and opening a key
+moved from a computer together with its transfer code, compared with the bridge.
 
 A side whose tools are missing is skipped, not passed: Java needs a JDK and the
 BouncyCastle library that the Android build downloads (so build Android first), Swift

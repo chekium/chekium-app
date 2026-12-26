@@ -39,7 +39,7 @@ for (const [name, make] of [["Java (Android)", () => java("SealCheck")], ["Swift
     assert.deepEqual(run("seal", b64("short"), aad, b64(CARD)), ["refused"]);
   });
 
-  test(`${name}: the answer to a key request is the bridge's answer, and opens only for that request`, (t) => {
+  test(`${name}: the answer to a key request opens only for that request and the agreed term`, (t) => {
     const run = make();
     if (!run) return t.skip("the compiler or its library is not on this machine");
     const user = bridge.newKey();
@@ -50,19 +50,24 @@ for (const [name, make] of [["Java (Android)", () => java("SealCheck")], ["Swift
     const dataKey = Buffer.alloc(32, 7);
     const wrapped = bridge.sealTo(user.publicKey, aad, dataKey);
 
-    const [sealed] = run("answer", raw(user.secret), id, aad, wrapped, request.publicKey);
-    assert.deepEqual(bridge.openWith(requestKey, `answer:${id}`, sealed), dataKey);
+    // What the app binds its answer to: the request and the term (ChekiumRequest.answerAad).
+    const bound = `answer:${id}:once`;
+    const [sealed] = run("answer", raw(user.secret), bound, aad, wrapped, request.publicKey);
+    assert.deepEqual(bridge.openWith(requestKey, bound, sealed), dataKey);
     // The bridge answers the same request the same way.
     const fromBridge = bridge.answerRequest(bridge.loadKey(user.secret).privateKey, { id, aad, wrapped, server_key: request.publicKey });
     assert.deepEqual(bridge.openWith(requestKey, `answer:${id}`, fromBridge.sealed), dataKey);
 
     // The answer is tied to its request.
     assert.throws(() => bridge.openWith(requestKey, "answer:another-request", sealed));
+    // And to the term the person agreed to: a longer one, or none, does not open it.
+    assert.throws(() => bridge.openWith(requestKey, `answer:${id}:day`, sealed));
+    assert.throws(() => bridge.openWith(requestKey, `answer:${id}`, sealed));
     // Another user's key, a record sealed under another name, something that is not a
     // 32-byte data key, a server key that is not a key: refused.
-    assert.deepEqual(run("answer", raw(bridge.newKey().secret), id, aad, wrapped, request.publicKey), ["refused"]);
-    assert.deepEqual(run("answer", raw(user.secret), id, "record:43", wrapped, request.publicKey), ["refused"]);
-    assert.deepEqual(run("answer", raw(user.secret), id, aad, bridge.sealTo(user.publicKey, aad, Buffer.alloc(16, 7)), request.publicKey), ["refused"]);
-    assert.deepEqual(run("answer", raw(user.secret), id, aad, wrapped, b64("short")), ["refused"]);
+    assert.deepEqual(run("answer", raw(bridge.newKey().secret), bound, aad, wrapped, request.publicKey), ["refused"]);
+    assert.deepEqual(run("answer", raw(user.secret), bound, "record:43", wrapped, request.publicKey), ["refused"]);
+    assert.deepEqual(run("answer", raw(user.secret), bound, aad, bridge.sealTo(user.publicKey, aad, Buffer.alloc(16, 7)), request.publicKey), ["refused"]);
+    assert.deepEqual(run("answer", raw(user.secret), bound, aad, wrapped, b64("short")), ["refused"]);
   });
 }

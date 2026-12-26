@@ -17,7 +17,7 @@ case "seal":
     }
 case "answer":
     if let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: b64(args[2])),
-       let sealed = try? ChekiumCrypto.answer(privateKey: key, id: args[3], aad: args[4], wrapped: args[5], serverKey: args[6]) {
+       let sealed = try? ChekiumCrypto.answer(privateKey: key, bound: args[3], aad: args[4], wrapped: args[5], serverKey: args[6]) {
         print(sealed)
     } else {
         print("refused")

@@ -1,5 +1,6 @@
 package dev.chekium.app;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
@@ -182,6 +183,11 @@ public class ChekiumCardsPlugin extends Plugin {
 
     /** Asks for the fingerprint, face or screen lock with the reason shown, then runs `then`. */
     private void check(PluginCall call, String reason, Checked then) {
+        check(call, reason, null, then);
+    }
+
+    /** `words`, when given, is the longer text under the title: it wraps, a subtitle may be cut. */
+    private void check(PluginCall call, String reason, String words, Checked then) {
         getActivity().runOnUiThread(() -> {
             BiometricPrompt prompt = new BiometricPrompt(getActivity(), ContextCompat.getMainExecutor(getContext()), new BiometricPrompt.AuthenticationCallback() {
                 @Override
@@ -198,7 +204,7 @@ public class ChekiumCardsPlugin extends Plugin {
                     call.reject("Not confirmed.");
                 }
             });
-            prompt.authenticate(new BiometricPrompt.PromptInfo.Builder().setTitle("Chekium").setSubtitle(reason).setAllowedAuthenticators(authenticators()).build());
+            prompt.authenticate(new BiometricPrompt.PromptInfo.Builder().setTitle("Chekium").setSubtitle(reason).setDescription(words).setAllowedAuthenticators(authenticators()).build());
         });
     }
 
@@ -253,54 +259,70 @@ public class ChekiumCardsPlugin extends Plugin {
         }));
     }
 
+    /** Removes a card from this phone, after the person agrees in the app's own dialog: a page cannot do it alone. */
     @PluginMethod
     public void remove(PluginCall call) {
         String id = call.getString("id");
         if (id == null) { call.reject("Not a card."); return; }
+        String name;
         try {
-            forget(id);
-            call.resolve();
+            JSONObject meta = entry(id);
+            if (meta == null) { call.resolve(); return; }
+            name = meta.getString("label") + " \u2022\u2022 " + meta.getString("last4");
         } catch (Exception e) {
-            call.reject("The card could not be removed from this phone.");
+            name = "this card";
         }
+        final String shown = name;
+        getActivity().runOnUiThread(() -> new AlertDialog.Builder(getActivity())
+            .setTitle("Remove the card?")
+            .setMessage("Remove " + shown + " from this phone? To pay with it again you will have to add it again.")
+            .setPositiveButton("Remove", (d, w) -> {
+                try {
+                    forget(id);
+                    call.resolve();
+                } catch (Exception e) {
+                    call.reject("The card could not be removed from this phone.");
+                }
+            })
+            .setNegativeButton("Cancel", (d, w) -> call.reject("Cancelled."))
+            .setOnCancelListener(d -> call.reject("Cancelled."))
+            .show());
     }
 
     /**
-     * Hands one card over for one approved payment: after the person agrees, with `purpose`
-     * shown to them, the card is sealed to the key the server made for that approval
+     * Hands one card over for one approved payment. The request comes signed by the server
+     * (ChekiumRequest): this code checks it, tells the person in its own words what they
+     * agree to, and after they agree seals the card to the key that request names
      * (app/src/phonecards.ts). Only the sealed bytes go back to the page.
      */
     @PluginMethod
     public void seal(PluginCall call) {
-        String id = call.getString("id"), serverKey = call.getString("server_key"), aad = call.getString("aad");
-        if (id == null || serverKey == null || aad == null) { call.reject("Not a payment request."); return; }
-        byte[] server;
-        JSONObject meta;
+        final ChekiumRequest request;
+        final String card, words;
         try {
-            server = java.util.Base64.getDecoder().decode(serverKey);
-            meta = entry(id);
+            request = ChekiumRequest.open(call.getString("request"), call.getString("signature"), System.currentTimeMillis() / 1000);
+            if (!request.isCard()) throw new ChekiumRequest.Refused("Not a payment request.");
+            if (ChekiumRequest.answered(request.id)) throw new ChekiumRequest.Refused("This request was answered already.");
+            card = request.text("card");
+            JSONObject meta = entry(card);
+            if (meta == null || !request.text("last4").equals(meta.getString("last4"))) throw new ChekiumRequest.Refused("This card is not on this phone.");
+            words = request.cardWords(meta.getString("label"));
+        } catch (ChekiumRequest.Refused e) {
+            call.reject(e.getMessage());
+            return;
         } catch (Exception e) {
             call.reject("Not a payment request.");
             return;
         }
-        if (server.length != 32) { call.reject("Not a payment request."); return; }
-        if (meta == null) { call.reject("This card is not on this phone."); return; }
-        String purpose = call.getString("purpose", "Pay with a card");
-        if (purpose.length() > 90) purpose = purpose.substring(0, 90);
-        String shown;
-        try {
-            shown = purpose + " with " + meta.getString("label") + " •• " + meta.getString("last4");
-        } catch (Exception e) {
-            shown = purpose;
-        }
-        check(call, shown, () -> {
-            byte[] card = load(id);
+        check(call, request.kind.equals("card") ? "Confirm the payment" : "Confirm the card", words, () -> {
+            byte[] plain = load(card);
             try {
                 JSObject out = new JSObject();
-                out.put("sealed", ChekiumCrypto.seal(server, aad, card));
+                out.put("sealed", ChekiumCrypto.seal(request.server(), request.cardAad(), plain));
+                ChekiumRequest.markAnswered(request.id);
                 call.resolve(out);
             } finally {
-                Arrays.fill(card, (byte) 0);
+                Arrays.fill(plain, (byte) 0);
             }
         });
     }

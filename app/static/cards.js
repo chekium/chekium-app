@@ -59,7 +59,10 @@
         id: form.getAttribute("data-card"),
         server_key: form.getAttribute("data-server-key"),
         aad: form.getAttribute("data-aad"),
-        purpose: form.getAttribute("data-purpose")
+        purpose: form.getAttribute("data-purpose"),
+        // What an app that checks requests by itself goes by; an older one ignores these.
+        request: form.getAttribute("data-signed"),
+        signature: form.getAttribute("data-signature")
       }).then(function (answer) {
         form.elements.sealed.value = answer.sealed;
         form.submit();
@@ -180,7 +183,7 @@
           form.submit();
         }, function (err) {
           busy = false;
-          say(state, message(err));
+          say(state, message(err) === "Cancelled." ? "" : message(err));
         });
       });
     });

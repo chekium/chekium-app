@@ -11,6 +11,7 @@
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		C0DE00021FED79650016851F /* ChekiumCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00011FED79650016851F /* ChekiumCrypto.swift */; };
+		C0DE000D1FED79650016851F /* ChekiumRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000C1FED79650016851F /* ChekiumRequest.swift */; };
 		C0DE00041FED79650016851F /* ChekiumKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00031FED79650016851F /* ChekiumKey.swift */; };
 		C0DE00061FED79650016851F /* ChekiumScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00051FED79650016851F /* ChekiumScan.swift */; };
 		C0DE000B1FED79650016851F /* ChekiumCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE000A1FED79650016851F /* ChekiumCards.swift */; };
@@ -28,6 +29,7 @@
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0DE00011FED79650016851F /* ChekiumCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChekiumCrypto.swift; sourceTree = "<group>"; };
+		C0DE000C1FED79650016851F /* ChekiumRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChekiumRequest.swift; sourceTree = "<group>"; };
 		C0DE00031FED79650016851F /* ChekiumKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChekiumKey.swift; sourceTree = "<group>"; };
 		C0DE00051FED79650016851F /* ChekiumScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChekiumScan.swift; sourceTree = "<group>"; };
 		C0DE000A1FED79650016851F /* ChekiumCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChekiumCards.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				C0DE00031FED79650016851F /* ChekiumKey.swift */,
 				C0DE00051FED79650016851F /* ChekiumScan.swift */,
 				C0DE00011FED79650016851F /* ChekiumCrypto.swift */,
+				C0DE000C1FED79650016851F /* ChekiumRequest.swift */,
 				C0DE000A1FED79650016851F /* ChekiumCards.swift */,
 				C0DE00071FED79650016851F /* ChekiumCardCheck.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -179,6 +182,7 @@
 				C0DE00041FED79650016851F /* ChekiumKey.swift in Sources */,
 				C0DE00061FED79650016851F /* ChekiumScan.swift in Sources */,
 				C0DE00021FED79650016851F /* ChekiumCrypto.swift in Sources */,
+				C0DE000D1FED79650016851F /* ChekiumRequest.swift in Sources */,
 				C0DE000B1FED79650016851F /* ChekiumCards.swift in Sources */,
 				C0DE00081FED79650016851F /* ChekiumCardCheck.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,

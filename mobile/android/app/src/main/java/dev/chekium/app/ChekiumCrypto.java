@@ -103,15 +103,16 @@ final class ChekiumCrypto {
 
     /**
      * The answer to a key request: the record's data key, opened with the user's key and
-     * sealed to the key the server made for this one request.
+     * sealed to the key the server made for this one request. `bound` is what the answer is
+     * bound to: the request and the term the person agreed to (ChekiumRequest.answerAad).
      */
-    static String answer(byte[] privateKey, String id, String aad, String wrapped, String serverKey) throws Exception {
+    static String answer(byte[] privateKey, String bound, String aad, String wrapped, String serverKey) throws Exception {
         byte[] server = Base64.getDecoder().decode(serverKey);
         if (server.length != 32) throw new Exception("bad server key");
         byte[] dataKey = open(privateKey, aad, wrapped);
         if (dataKey.length != 32) throw new Exception("bad data key");
         try {
-            return seal(server, "answer:" + id, dataKey);
+            return seal(server, bound, dataKey);
         } finally {
             Arrays.fill(dataKey, (byte) 0);
         }

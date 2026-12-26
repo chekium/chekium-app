@@ -134,26 +134,50 @@ class ChekiumCardsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// Removes a card from this phone, after the person agrees in the app's own dialog: a page cannot do it alone.
     @objc func remove(_ call: CAPPluginCall) {
         guard let id = call.getString("id") else { return call.reject("Not a card.") }
-        CardStore.remove(id)
-        call.resolve()
+        guard let meta = CardStore.index().first(where: { $0.id == id }) else { return call.resolve() }
+        DispatchQueue.main.async {
+            guard let host = self.bridge?.viewController else { return call.reject("The card could not be removed from this phone.") }
+            let alert = UIAlertController(
+                title: "Remove the card?",
+                message: "Remove \(meta.label) \u{2022}\u{2022} \(meta.last4) from this phone? To pay with it again you will have to add it again.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in call.reject("Cancelled.") })
+            alert.addAction(UIAlertAction(title: "Remove", style: .destructive) { _ in
+                CardStore.remove(id)
+                call.resolve()
+            })
+            host.present(alert, animated: true)
+        }
     }
 
-    /// Hands one card over for one approved payment: after the person agrees, with `purpose`
-    /// shown to them, the card is sealed to the key the server made for that approval
+    /// Hands one card over for one approved payment. The request comes signed by the server
+    /// (ChekiumRequest): this code checks it, tells the person in its own words what they
+    /// agree to, and after they agree seals the card to the key that request names
     /// (app/src/phonecards.ts). Only the sealed bytes go back to the page.
     @objc func seal(_ call: CAPPluginCall) {
-        guard let id = call.getString("id"), let serverKey = call.getString("server_key"), let aad = call.getString("aad"),
-              let server = Data(base64Encoded: serverKey), server.count == 32 else {
+        let request: ChekiumRequest, id: String, words: String
+        do {
+            request = try ChekiumRequest.open(call.getString("request"), call.getString("signature"))
+            guard request.isCard else { throw ChekiumRequest.Refused(message: "Not a payment request.") }
+            guard !ChekiumRequest.answered(request.id) else { throw ChekiumRequest.Refused(message: "This request was answered already.") }
+            id = try request.text("card")
+            guard let meta = CardStore.index().first(where: { $0.id == id }), meta.last4 == (try request.text("last4")) else {
+                throw ChekiumRequest.Refused(message: "This card is not on this phone.")
+            }
+            words = try request.cardWords(label: meta.label)
+        } catch let refused as ChekiumRequest.Refused {
+            return call.reject(refused.message)
+        } catch {
             return call.reject("Not a payment request.")
         }
-        guard let meta = CardStore.index().first(where: { $0.id == id }) else { return call.reject("This card is not on this phone.") }
-        let purpose = String((call.getString("purpose") ?? "Pay with a card").prefix(90))
-        CardStore.check("\(purpose) with \(meta.label) \u{2022}\u{2022} \(meta.last4)") { context in
+        CardStore.check(words) { context in
             guard let context else { return call.reject("Not confirmed.") }
             guard let card = CardStore.card(id, context) else { return call.reject("The card on this phone could not be used. Remove it and add it again.") }
-            guard let sealed = try? ChekiumCrypto.seal(to: server, aad: aad, plaintext: card) else { return call.reject("The card could not be prepared for this payment.") }
+            guard let sealed = try? ChekiumCrypto.seal(to: request.serverKey, aad: request.cardAad, plaintext: card) else { return call.reject("The card could not be prepared for this payment.") }
+            ChekiumRequest.markAnswered(request.id)
             call.resolve(["sealed": sealed])
         }
     }

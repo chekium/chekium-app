@@ -122,6 +122,11 @@ public class ChekiumKeyPlugin extends Plugin {
 
     /** Asks for the fingerprint, face or screen lock with the reason shown, then runs `then`. */
     private void check(PluginCall call, String reason, Checked then) {
+        check(call, reason, null, then);
+    }
+
+    /** `words`, when given, is the longer text under the title: it wraps, a subtitle may be cut. */
+    private void check(PluginCall call, String reason, String words, Checked then) {
         getActivity().runOnUiThread(() -> {
             BiometricPrompt prompt = new BiometricPrompt(getActivity(), ContextCompat.getMainExecutor(getContext()), new BiometricPrompt.AuthenticationCallback() {
                 @Override
@@ -138,7 +143,7 @@ public class ChekiumKeyPlugin extends Plugin {
                     call.reject("Not confirmed.");
                 }
             });
-            prompt.authenticate(new BiometricPrompt.PromptInfo.Builder().setTitle("Chekium").setSubtitle(reason).setAllowedAuthenticators(authenticators()).build());
+            prompt.authenticate(new BiometricPrompt.PromptInfo.Builder().setTitle("Chekium").setSubtitle(reason).setDescription(words).setAllowedAuthenticators(authenticators()).build());
         });
     }
 
@@ -371,33 +376,40 @@ public class ChekiumKeyPlugin extends Plugin {
     }
 
     /**
-     * Answers one key request (see app/src/userkey.ts): after the person agrees, the data key of
-     * one saved login is sealed to the one-time key of the server. `purpose` is what the person reads.
+     * Answers one key request (see app/src/userkey.ts). The request comes signed by the
+     * server (ChekiumRequest): this code checks it, tells the person in its own words which
+     * login, on which site and for how long, and after they agree seals the data key of that
+     * one login to the one-time key the request names, bound to the term they agreed to.
      */
     @PluginMethod
     public void answer(PluginCall call) {
-        String id = call.getString("id"), aad = call.getString("aad"), wrapped = call.getString("wrapped"), serverKey = call.getString("server_key");
-        if (id == null || aad == null || wrapped == null || serverKey == null) { call.reject("Not a key request."); return; }
         byte[] pub = storedPublic();
         if (pub == null) { call.reject("This phone has no key."); return; }
+        final ChekiumRequest request;
+        final String grant = call.getString("grant"), words;
         try {
-            String wanted = call.getString("key");
-            if (wanted != null && !wanted.equals(ChekiumCrypto.fingerprint(pub))) {
-                call.reject("This login is protected by another key (" + wanted + ") than the one on this phone.");
-                return;
+            request = ChekiumRequest.open(call.getString("request"), call.getString("signature"), System.currentTimeMillis() / 1000);
+            if (!request.kind.equals("key")) throw new ChekiumRequest.Refused("Not a key request.");
+            if (ChekiumRequest.answered(request.id)) throw new ChekiumRequest.Refused("This request was answered already.");
+            String wanted = request.text("key");
+            if (!wanted.equals(ChekiumCrypto.fingerprint(pub))) {
+                throw new ChekiumRequest.Refused("This login is protected by another key (" + ChekiumRequest.line(wanted, 40) + ") than the one on this phone.");
             }
+            words = request.keyWords(grant);
+        } catch (ChekiumRequest.Refused e) {
+            call.reject(e.getMessage());
+            return;
         } catch (Exception e) {
             call.reject("The key state could not be read.");
             return;
         }
-        String purpose = call.getString("purpose", "a saved login");
-        if (purpose.length() > 80) purpose = purpose.substring(0, 80);
-        check(call, "Let your agent use " + purpose, () -> {
+        check(call, "Confirm the login", words, () -> {
             byte[] key = loadKey();
             try {
                 JSObject out = new JSObject();
-                out.put("id", id);
-                out.put("sealed", ChekiumCrypto.answer(key, id, aad, wrapped, serverKey));
+                out.put("id", request.id);
+                out.put("sealed", ChekiumCrypto.answer(key, request.answerAad(grant), request.text("aad"), request.text("wrapped"), request.serverKey));
+                ChekiumRequest.markAnswered(request.id);
                 call.resolve(out);
             } catch (Exception e) {
                 call.reject("The key on this phone does not open this login.");

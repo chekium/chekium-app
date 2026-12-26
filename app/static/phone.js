@@ -60,7 +60,14 @@
       if (form.elements.grant.value === "deny" || form.elements.sealed.value) return;
       event.preventDefault();
       if (!native) return;
-      native("answer", Object.assign({ purpose: form.getAttribute("data-purpose") }, JSON.parse(form.getAttribute("data-request")))).then(function (answer) {
+      native("answer", Object.assign({
+        purpose: form.getAttribute("data-purpose"),
+        // What an app that checks requests by itself goes by; an older one ignores these.
+        request: form.getAttribute("data-signed"),
+        signature: form.getAttribute("data-signature"),
+        // The term the person tapped: the app names it in its own prompt and binds the answer to it.
+        grant: form.elements.grant.value
+      }, JSON.parse(form.getAttribute("data-request")))).then(function (answer) {
         form.elements.sealed.value = answer.sealed;
         form.submit();
       }, failed);

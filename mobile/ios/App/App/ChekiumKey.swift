@@ -262,23 +262,35 @@ class ChekiumKeyPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Answers one key request (see app/src/userkey.ts): after the person agrees, the data key of
-    /// one saved login is sealed to the one-time key of the server. `purpose` is what the person reads.
+    /// Answers one key request (see app/src/userkey.ts). The request comes signed by the
+    /// server (ChekiumRequest): this code checks it, tells the person in its own words which
+    /// login, on which site and for how long, and after they agree seals the data key of that
+    /// one login to the one-time key the request names, bound to the term they agreed to.
     @objc func answer(_ call: CAPPluginCall) {
-        guard let id = call.getString("id"), let aad = call.getString("aad"), let wrapped = call.getString("wrapped"), let serverKey = call.getString("server_key") else {
+        guard let pub = KeyStore.publicKey() else { return call.reject("This phone has no key.") }
+        let request: ChekiumRequest, words: String, grant = call.getString("grant") ?? ""
+        do {
+            request = try ChekiumRequest.open(call.getString("request"), call.getString("signature"))
+            guard request.kind == "key" else { throw ChekiumRequest.Refused(message: "Not a key request.") }
+            guard !ChekiumRequest.answered(request.id) else { throw ChekiumRequest.Refused(message: "This request was answered already.") }
+            let wanted = try request.text("key")
+            guard wanted == ChekiumCrypto.fingerprint(pub) else {
+                throw ChekiumRequest.Refused(message: "This login is protected by another key (\(ChekiumRequest.line(wanted, 40))) than the one on this phone.")
+            }
+            words = try request.keyWords(grant: grant)
+        } catch let refused as ChekiumRequest.Refused {
+            return call.reject(refused.message)
+        } catch {
             return call.reject("Not a key request.")
         }
-        guard let pub = KeyStore.publicKey() else { return call.reject("This phone has no key.") }
-        if let wanted = call.getString("key"), wanted != ChekiumCrypto.fingerprint(pub) {
-            return call.reject("This login is protected by another key (\(wanted)) than the one on this phone.")
-        }
-        let purpose = String((call.getString("purpose") ?? "a saved login").prefix(80))
-        KeyStore.check("Let your agent use \(purpose)") { context in
+        KeyStore.check(words) { context in
             guard let context, let key = KeyStore.privateKey(context) else { return call.reject("Not confirmed.") }
-            guard let sealed = try? ChekiumCrypto.answer(privateKey: key, id: id, aad: aad, wrapped: wrapped, serverKey: serverKey) else {
+            guard let aad = try? request.text("aad"), let wrapped = try? request.text("wrapped"), let serverKey = try? request.text("server_key"),
+                  let sealed = try? ChekiumCrypto.answer(privateKey: key, bound: request.answerAad(grant: grant), aad: aad, wrapped: wrapped, serverKey: serverKey) else {
                 return call.reject("The key on this phone does not open this login.")
             }
-            call.resolve(["id": id, "sealed": sealed])
+            ChekiumRequest.markAnswered(request.id)
+            call.resolve(["id": request.id, "sealed": sealed])
         }
     }
 

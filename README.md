@@ -25,7 +25,8 @@ The paths are the same as in our own repository, so the tests run as they are.
 
 The app loads the dashboard's pages from the service at run time. What is in this
 repository is what stays on your phone: where a card and a key are kept, how a card is
-typed in, and how each is sealed before it leaves the phone.
+typed in, how the app checks by itself that a request to hand one over was signed by the
+Chekium server, and how each is sealed before it leaves the phone.
 [mobile/README.md](mobile/README.md) says exactly which parts are built into the app.
 
 Comments in the code refer to `docs/...`: these are our design documents, and they are

@@ -37,12 +37,13 @@ enum ChekiumCrypto {
     }
 
     /// The answer to a key request: the record's data key, opened with the user's key and
-    /// sealed to the key the server made for this one request.
-    static func answer(privateKey: Curve25519.KeyAgreement.PrivateKey, id: String, aad: String, wrapped: String, serverKey: String) throws -> String {
+    /// sealed to the key the server made for this one request. `bound` is what the answer is
+    /// bound to: the request and the term the person agreed to (ChekiumRequest.answerAad).
+    static func answer(privateKey: Curve25519.KeyAgreement.PrivateKey, bound: String, aad: String, wrapped: String, serverKey: String) throws -> String {
         guard let server = Data(base64Encoded: serverKey), server.count == 32 else { throw Failure.malformed }
         let dataKey = try open(with: privateKey, aad: aad, sealed: wrapped)
         guard dataKey.count == 32 else { throw Failure.malformed }
-        return try seal(to: server, aad: "answer:\(id)", plaintext: dataKey)
+        return try seal(to: server, aad: bound, plaintext: dataKey)
     }
 
     // --- bringing the key from a computer (app/src/keytransfer.ts on the server, the bridge's "transfer")
