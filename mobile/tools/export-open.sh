@@ -21,6 +21,7 @@ paths=(
   app/static/phone.js
   app/static/push.js
   app/static/scan.js
+  app/static/code.js
   app/static/qr-signin.js
   app/static/bridge/chekium-bridge.mjs
 )

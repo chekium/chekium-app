@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ChekiumScanPlugin.class);
         registerPlugin(ChekiumCardsPlugin.class);
         registerPlugin(ChekiumPushPlugin.class);
+        registerPlugin(ChekiumSmsPlugin.class);
         super.onCreate(savedInstanceState);
         openLink(getIntent());
         // Back (the button or the gesture) goes to the page before, as in a browser; from the

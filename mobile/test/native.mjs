@@ -31,7 +31,7 @@ export function java(harness) {
   const jar = findJar(join(homedir(), ".gradle/caches/modules-2/files-2.1/org.bouncycastle"));
   if (!jar) return null;
   try {
-    execFileSync(bin("javac"), ["-cp", jar, "-d", out, join(here, "../android/app/src/main/java/dev/chekium/app/ChekiumCrypto.java"), join(here, "../android/app/src/main/java/dev/chekium/app/ChekiumRequest.java"), join(here, `${harness}.java`)], { stdio: "pipe" });
+    execFileSync(bin("javac"), ["-cp", jar, "-d", out, join(here, "../android/app/src/main/java/dev/chekium/app/ChekiumCrypto.java"), join(here, "../android/app/src/main/java/dev/chekium/app/ChekiumRequest.java"), join(here, "../android/app/src/main/java/dev/chekium/app/ChekiumSmsCode.java"), join(here, `${harness}.java`)], { stdio: "pipe" });
   } catch (err) {
     if (err.code === "ENOENT") return null;
     throw new Error(`javac: ${err.stderr}`);

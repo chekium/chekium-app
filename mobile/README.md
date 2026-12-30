@@ -24,10 +24,17 @@ The app is a native shell around the Chekium dashboard.
 | Sealing a card or a login to a one-time key | `ChekiumCrypto.java` | `ChekiumCrypto.swift` |
 | QR scanner: a signed-in app signs a browser in | `ChekiumScanPlugin.java` | `ChekiumScan.swift` |
 | Push messages | `ChekiumPushPlugin.java` | `AppDelegate.swift` |
+| A one-time code from one text message, after the system's consent prompt | `ChekiumSmsPlugin.java`, `ChekiumSmsCode.java` | none: the keyboard suggests the code |
 
 A card number is typed into the app's own native screen, never into a page. A page can ask
 the app to list cards (name and last four digits), to add one, and to hand one over for an
 approved payment; the hand-over is sealed to a one-time key of the server.
+
+The Android app holds no permission to read text messages. When a page asks for a one-time
+code, the app asks Google Play services to watch for the next message that carries one;
+Android shows that message and asks you; only on Allow does the app get it, and the page
+gets the code alone (`ChekiumSmsCode.java` picks it out; `app/static/code.js` puts it in the
+field).
 
 ### What a page cannot do
 
